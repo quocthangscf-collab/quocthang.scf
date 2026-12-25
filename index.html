@@ -100,8 +100,6 @@
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(120px);background:#0f1b2d;color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);transition:transform .3s;z-index:99;max-width:90vw}
   .toast.show{transform:translateX(-50%) translateY(0)}
   .toast.ok{background:#12a150}.toast.err{background:#d9480f}
-  body.pdf-mode .send,body.pdf-mode .add{display:none}
-  body.pdf-mode .sheet{box-shadow:none;border-radius:0}
 
   @media (max-width:640px){
     .meta,.kpis,.sign{grid-template-columns:1fr}
@@ -111,7 +109,7 @@
   @media print{
     body{background:#fff;padding:0}
     .sheet{box-shadow:none;border-radius:0}
-    .toolbar,.add,.send,.toast,.modal{display:none!important}
+    .toolbar,.add,.send,.toast{display:none!important}
     .head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
