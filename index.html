@@ -100,6 +100,8 @@
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(120px);background:#0f1b2d;color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);transition:transform .3s;z-index:99;max-width:90vw}
   .toast.show{transform:translateX(-50%) translateY(0)}
   .toast.ok{background:#12a150}.toast.err{background:#d9480f}
+  body.pdf-mode .send,body.pdf-mode .add{display:none}
+  body.pdf-mode .sheet{box-shadow:none;border-radius:0}
   @media (max-width:640px){
     .meta,.kpis,.sign{grid-template-columns:1fr}
     .head-top{flex-direction:column-reverse;align-items:flex-start}
@@ -121,7 +123,7 @@
   <button class="btn" onclick="window.print()">In / Lưu PDF</button>
 </div>
 
-<div class="sheet">
+<div class="sheet" id="sheet">
   <div class="head">
     <div class="head-top">
       <div>
@@ -183,7 +185,7 @@
     <div class="send">
       <button id="sendBtn" class="send-btn" onclick="sendReport()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
-        <span>Gửi báo cáo</span>
+        <span>Gửi báo cáo (PDF)</span>
       </button>
       <div class="send-note">Báo cáo sẽ được gửi tới <b>quocthangscf@gmail.com</b></div>
     </div>
@@ -192,6 +194,7 @@
 
 <div id="toast" class="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
 <script>
   const tbody = document.getElementById('reasons');
   function addRow(){
@@ -261,48 +264,70 @@
       + 'Quản lý kho: ' + val('kyql');
   }
 
+  function openGmail(subject, d){
+    const url = 'https://mail.google.com/mail/?view=cm&fs=1'
+      + '&to=' + encodeURIComponent(MAIL_TO)
+      + '&su=' + encodeURIComponent(subject)
+      + '&body=' + encodeURIComponent(buildText(d));
+    const w = window.open(url, '_blank');
+    if(!w) location.href = url;
+    toast('Đã mở Gmail với báo cáo điền sẵn — bấm Gửi trong Gmail là xong', 'ok');
+  }
+
+  function fileName(d){
+    return 'Bao-cao-kho-' + (d.ngay ? d.ngay.replace(/\//g,'-') : 'khong-ngay') + '.pdf';
+  }
+
+  async function makePdf(name){
+    const ngayEl = document.getElementById('ngay');
+    const raw = ngayEl.value;
+    // input ngày hiển thị không ổn định khi chụp, đổi tạm sang chữ dd/mm/yyyy
+    ngayEl.type = 'text';
+    ngayEl.value = raw ? raw.split('-').reverse().join('/') : '';
+    document.body.classList.add('pdf-mode');
+    try{
+      await html2pdf().set({
+        margin: 0,
+        filename: name,
+        image: {type:'jpeg', quality:0.96},
+        html2canvas: {scale:2, useCORS:true, backgroundColor:'#ffffff'},
+        jsPDF: {unit:'mm', format:'a4', orientation:'portrait'},
+        pagebreak: {mode:['avoid-all']}
+      }).from(document.getElementById('sheet')).save();
+    } finally {
+      document.body.classList.remove('pdf-mode');
+      ngayEl.type = 'date';
+      ngayEl.value = raw;
+    }
+  }
+
   async function sendReport(){
     const d = collect();
     if(d.done === '' || d.left === ''){ toast('Vui lòng nhập Tổng đơn đã bàn giao và Tổng đơn còn lại', 'err'); return; }
     if(!val('nguoi')){ toast('Vui lòng nhập tên Người báo cáo', 'err'); document.getElementById('nguoi').focus(); return; }
+    if(typeof html2pdf === 'undefined'){ toast('Chưa tải được công cụ tạo PDF — kiểm tra kết nối mạng rồi thử lại', 'err'); return; }
 
     const subject = 'Báo cáo kho ' + val('kho') + ' - ' + d.ngay;
-    const btn = document.getElementById('sendBtn');
-    btn.disabled = true; btn.querySelector('span').textContent = 'Đang gửi...';
+    const name = fileName(d);
 
+    // mở sẵn tab Gmail ngay lúc bấm để trình duyệt không chặn cửa sổ
+    const win = window.open('about:blank', '_blank');
+
+    const btn = document.getElementById('sendBtn');
+    btn.disabled = true; btn.querySelector('span').textContent = 'Đang tạo PDF...';
     try{
-      const res = await fetch('https://formsubmit.co/ajax/' + MAIL_TO, {
-        method:'POST',
-        headers:{'Content-Type':'application/json','Accept':'application/json'},
-        body: JSON.stringify({
-          _subject: subject,
-          _template: 'table',
-          _captcha: 'false',
-          'Ngày báo cáo': d.ngay,
-          'Kho': val('kho'),
-          'Người báo cáo': val('nguoi'),
-          'Tổng đơn đã bàn giao': d.done + ' đơn',
-          'Tổng đơn còn lại': d.left + ' đơn',
-          'Tỷ lệ hoàn thành': d.pct,
-          'Lý do đơn còn lại': d.reasons.length ? d.reasons.join(' | ') : '(không có)',
-          'Ghi chú / Đề xuất': val('ghichu') || '(không có)',
-          'Người lập': val('kylap'),
-          'Quản lý kho': val('kyql')
-        })
-      });
-      const j = await res.json().catch(() => ({}));
-      if(res.ok && String(j.success) === 'true'){
-        toast('Đã gửi báo cáo thành công tới ' + MAIL_TO, 'ok');
-      } else {
-        throw new Error(j.message || 'Gửi thất bại');
-      }
+      await makePdf(name);
+      const url = 'https://mail.google.com/mail/?view=cm&fs=1'
+        + '&to=' + encodeURIComponent(MAIL_TO)
+        + '&su=' + encodeURIComponent(subject)
+        + '&body=' + encodeURIComponent('Gửi anh/chị báo cáo kho ngày ' + d.ngay + ' (file PDF đính kèm: ' + name + ').\n\n' + buildText(d));
+      if(win){ win.location.href = url; } else { location.href = url; }
+      toast('Đã tải file ' + name + ' — kéo thả file vào cửa sổ Gmail rồi bấm Gửi', 'ok');
     }catch(e){
-      toast('Không gửi tự động được, đang mở ứng dụng mail để gửi thủ công...', 'err');
-      setTimeout(() => {
-        location.href = 'mailto:' + MAIL_TO + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(buildText(d));
-      }, 1200);
+      if(win) win.close();
+      toast('Tạo PDF bị lỗi: ' + e.message, 'err');
     }finally{
-      btn.disabled = false; btn.querySelector('span').textContent = 'Gửi báo cáo';
+      btn.disabled = false; btn.querySelector('span').textContent = 'Gửi báo cáo (PDF)';
     }
   }
 </script>
