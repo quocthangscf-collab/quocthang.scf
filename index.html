@@ -103,24 +103,6 @@
   body.pdf-mode .send,body.pdf-mode .add{display:none}
   body.pdf-mode .sheet{box-shadow:none;border-radius:0}
 
-  .modal{position:fixed;inset:0;background:rgba(11,37,69,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:100}
-  .modal.show{display:flex}
-  .modal-box{background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:26px 28px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
-  .modal-head{display:flex;justify-content:space-between;align-items:center}
-  .modal-head h2{font-size:20px;font-weight:800;color:var(--navy)}
-  .x{border:none;background:#f1f4f9;width:34px;height:34px;border-radius:10px;font-size:22px;cursor:pointer;color:var(--muted)}
-  .m-sub{color:var(--muted);font-size:14px;margin:6px 0 14px}
-  .steps{padding-left:20px;font-size:14px;line-height:1.7}
-  .steps a{color:var(--blue)}
-  .steps code{background:#f1f4f9;padding:1px 6px;border-radius:6px}
-  .code-wrap{position:relative;margin:16px 0}
-  .code-wrap pre{background:#0f1b2d;color:#d6e2f5;border-radius:12px;padding:16px;font-size:12px;max-height:200px;overflow:auto;font-family:Consolas,monospace}
-  .copy{position:absolute;top:10px;right:10px;background:#ff6a00;color:#fff;border:none;border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-  .m-label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
-  .url-row{display:flex;gap:8px}
-  .url-row input{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;outline:none}
-  .url-row input:focus{border-color:var(--blue)}
-  .m-state{font-size:13px;margin-top:8px}
   @media (max-width:640px){
     .meta,.kpis,.sign{grid-template-columns:1fr}
     .head-top{flex-direction:column-reverse;align-items:flex-start}
@@ -138,7 +120,6 @@
 <body>
 
 <div class="toolbar">
-  <button class="btn ghost" onclick="openSetup()">⚙ Cài đặt gửi mail</button>
   <button class="btn ghost" onclick="clearAll()">Xoá trắng</button>
   <button class="btn" onclick="window.print()">In / Lưu PDF</button>
 </div>
@@ -214,69 +195,9 @@
 
 <div id="toast" class="toast"></div>
 
-<div id="setup" class="modal" onclick="if(event.target===this)closeSetup()">
-  <div class="modal-box">
-    <div class="modal-head"><h2>Cài đặt gửi mail tự động</h2><button class="x" onclick="closeSetup()">×</button></div>
-    <p class="m-sub">Chỉ cần làm <b>1 lần</b> trên máy này. Đăng nhập Gmail <b>quocthangscf@gmail.com</b> trước khi làm.</p>
-    <ol class="steps">
-      <li>Bấm <b>Sao chép mã</b> bên dưới.</li>
-      <li>Mở <a href="https://script.google.com/home/projects/create" target="_blank">script.google.com → Dự án mới</a>, xoá hết mã có sẵn, dán mã vào, bấm <b>Lưu</b>.</li>
-      <li>Chọn hàm <b>capQuyen</b> → bấm <b>Chạy</b> → <b>Cho phép</b> (nếu báo "chưa xác minh": Nâng cao → Đi tới dự án).</li>
-      <li><b>Triển khai → Tùy chọn triển khai mới → Ứng dụng web</b>. Thực thi: <b>Tôi</b> · Quyền truy cập: <b>Bất kỳ ai</b> → Triển khai → sao chép link <code>/exec</code>.</li>
-      <li>Dán link vào ô cuối cùng và bấm <b>Lưu</b>.</li>
-    </ol>
-    <div class="code-wrap">
-      <button class="copy" onclick="copyCode(this)">Sao chép mã</button>
-      <pre id="codeView"></pre>
-    </div>
-    <label class="m-label">Link Web App (kết thúc bằng /exec)</label>
-    <div class="url-row">
-      <input id="urlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec">
-      <button class="btn" onclick="saveUrl()">Lưu</button>
-    </div>
-    <div id="urlState" class="m-state"></div>
-  </div>
-</div>
-
-<script type="text/plain" id="gsCode">// ===== GỬI BÁO CÁO KHO QUA GMAIL =====
-// Người nhận cố định, không ai dùng link này gửi mail đi nơi khác được.
-const TO = 'quocthangscf@gmail.com';
-const SECRET_KEY = 'qdc-53ed8b0f5a773ea9';   // phải trùng với SECRET_KEY trong file HTML
-
-function doPost(e) {
-  try {
-    const d = JSON.parse(e.postData.contents);
-    if (d.key !== SECRET_KEY) return out({ ok: false, error: 'sai key' });
-
-    const pdf = Utilities.newBlob(
-      Utilities.base64Decode(d.pdf), 'application/pdf', d.filename || 'Bao-cao-kho.pdf'
-    );
-
-    MailApp.sendEmail({
-      to: TO,
-      subject: d.subject || 'Báo cáo đơn vận',
-      body: 'Báo cáo đơn vận ngày ' + (d.ngay || '') + ' – xem file PDF đính kèm.',
-      name: 'Kho Ecom Quốc Đạt',
-      attachments: [pdf]
-    });
-    return out({ ok: true });
-  } catch (err) {
-    return out({ ok: false, error: String(err) });
-  }
-}
-
-// Chạy hàm này 1 lần để Google hỏi cấp quyền gửi mail
-function capQuyen() {
-  Logger.log('Còn gửi được hôm nay: ' + MailApp.getRemainingDailyQuota() + ' mail');
-}
-
-function out(o) {
-  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
-}
-</script>
 
 
-<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+
 <script>
   const tbody = document.getElementById('reasons');
   function addRow(){
@@ -332,114 +253,65 @@ function out(o) {
     return {ngay, done, left, pct, reasons};
   }
 
-  function fileName(d){
-    return 'Bao-cao-kho-' + (d.ngay ? d.ngay.replace(/\//g,'-') : 'khong-ngay') + '.pdf';
-  }
+  function buildMail(d){
+    const HR = '━━━━━━━━━━━━━━━━━━━━━━';
+    const hr = '──────────────────────';
+    const done = +d.done || 0, left = +d.left || 0, total = done + left;
+    const pctNum = total ? Math.round(done / total * 100) : 0;
+    const filled = Math.round(pctNum / 10);
+    const bar = '🟩'.repeat(filled) + '⬜'.repeat(10 - filled);
+    const status = pctNum === 100 ? '🎉 Hoàn thành 100%' : pctNum >= 90 ? '👍 Gần hoàn thành' : pctNum >= 70 ? '⚠️ Cần đẩy nhanh' : '🚨 Còn tồn nhiều';
+    const now = new Date(), pad = n => String(n).padStart(2,'0');
 
-  // ====== CẤU HÌNH GỬI MAIL ======
-  // Link Web App được lưu bằng nút "Cài đặt gửi mail" (có thể dán cứng vào DEFAULT_URL)
-  const DEFAULT_URL = '';
-  const getUrl = () => { try{ return localStorage.getItem('qdc_script_url') || DEFAULT_URL; }catch(e){ return DEFAULT_URL; } };
-
-  function openSetup(){
-    document.getElementById('codeView').textContent = document.getElementById('gsCode').textContent.trim();
-    document.getElementById('urlInput').value = getUrl();
-    showUrlState();
-    document.getElementById('setup').classList.add('show');
-  }
-  function closeSetup(){ document.getElementById('setup').classList.remove('show'); }
-  function showUrlState(){
-    const u = getUrl(), el = document.getElementById('urlState');
-    el.innerHTML = u ? '<span style="color:#12a150">✔ Đã cài link gửi mail</span>' : '<span style="color:#d9480f">Chưa có link gửi mail</span>';
-  }
-  async function copyCode(b){
-    const t = document.getElementById('gsCode').textContent.trim();
-    try{ await navigator.clipboard.writeText(t); }
-    catch(e){ const r=document.createRange(); r.selectNodeContents(document.getElementById('codeView')); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand('copy'); }
-    b.textContent = 'Đã sao chép ✔'; setTimeout(()=>b.textContent='Sao chép mã',2000);
-  }
-  function saveUrl(){
-    const u = document.getElementById('urlInput').value.trim();
-    if(u && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){ toast('Link chưa đúng — phải là link script.google.com kết thúc bằng /exec','err'); return; }
-    try{ localStorage.setItem('qdc_script_url', u); }catch(e){ toast('Trình duyệt không cho lưu cài đặt','err'); return; }
-    showUrlState();
-    toast(u ? 'Đã lưu link gửi mail' : 'Đã xoá link gửi mail','ok');
-    if(u) setTimeout(closeSetup, 600);
-  }
-  const SECRET_KEY = 'qdc-53ed8b0f5a773ea9';
-  // ================================
-
-  async function makePdfBase64(name){
-    const ngayEl = document.getElementById('ngay');
-    const raw = ngayEl.value;
-    ngayEl.type = 'text';
-    ngayEl.value = raw ? raw.split('-').reverse().join('/') : '';
-    document.body.classList.add('pdf-mode');
-    try{
-      const uri = await html2pdf().set({
-        margin: 0,
-        filename: name,
-        image: {type:'jpeg', quality:0.95},
-        html2canvas: {scale:2, useCORS:true, backgroundColor:'#ffffff'},
-        jsPDF: {unit:'mm', format:'a4', orientation:'portrait'},
-        pagebreak: {mode:['avoid-all']}
-      }).from(document.getElementById('sheet')).outputPdf('datauristring');
-      return uri.split('base64,')[1];
-    } finally {
-      document.body.classList.remove('pdf-mode');
-      ngayEl.type = 'date';
-      ngayEl.value = raw;
+    const o = [];
+    o.push(HR);
+    o.push('📦  BÁO CÁO VẬN ĐƠN');
+    o.push('🏬  ' + val('kho'));
+    o.push(HR);
+    o.push('');
+    o.push('📅  Ngày: ' + d.ngay);
+    o.push('👤  Người báo cáo: ' + val('nguoi'));
+    o.push('');
+    o.push('▌TỔNG QUAN');
+    o.push(hr);
+    o.push('✅  Đã bàn giao  »  ' + done + ' đơn');
+    o.push('⏳  Còn lại  »  ' + left + ' đơn');
+    o.push('🧾  Tổng đơn  »  ' + total + ' đơn');
+    o.push('');
+    o.push('📊  Tiến độ: ' + pctNum + '%   ' + status);
+    o.push(bar);
+    if(d.reasons.length){
+      o.push('');
+      o.push('▌LÝ DO ĐƠN CÒN LẠI');
+      o.push(hr);
+      d.reasons.forEach(r => o.push('🔸  ' + r.replace(/^\d+\.\s*/, '')));
     }
+    if(val('ghichu')){
+      o.push('');
+      o.push('▌GHI CHÚ / ĐỀ XUẤT');
+      o.push(hr);
+      o.push('💬  ' + val('ghichu').replace(/\n/g, '\n      '));
+    }
+    o.push('');
+    o.push(HR);
+    if(val('kylap')) o.push('✍️  Người lập: ' + val('kylap'));
+    if(val('kyql')) o.push('✍️  Quản lý kho: ' + val('kyql'));
+    o.push('🕐  Gửi lúc ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' – ' + d.ngay);
+    return o.join('\n');
   }
 
-  async function sendReport(){
+  function sendReport(){
     const d = collect();
     if(d.done === '' || d.left === ''){ toast('Vui lòng nhập Tổng đơn đã bàn giao và Tổng đơn còn lại', 'err'); return; }
     if(!val('nguoi')){ toast('Vui lòng nhập tên Người báo cáo', 'err'); document.getElementById('nguoi').focus(); return; }
-    const SCRIPT_URL = getUrl();
-    if(!SCRIPT_URL){ toast('Chưa cài đặt gửi mail — làm theo hướng dẫn 1 lần nhé', 'err'); openSetup(); return; }
-    if(typeof html2pdf === 'undefined'){ toast('Chưa tải được công cụ tạo PDF — kiểm tra mạng rồi thử lại', 'err'); return; }
 
-    const btn = document.getElementById('sendBtn');
-    btn.disabled = true; btn.querySelector('span').textContent = 'Đang gửi...';
-    try{
-      const name = fileName(d);
-      const pdf = await makePdfBase64(name);
-      let res;
-      try{
-        res = await fetch(SCRIPT_URL, {
-          method: 'POST',
-          headers: {'Content-Type':'text/plain;charset=utf-8'},
-          body: JSON.stringify({
-            key: SECRET_KEY,
-            subject: 'Báo cáo đơn vận ngày ' + d.ngay,
-            ngay: d.ngay,
-            filename: name,
-            pdf: pdf
-          })
-        });
-      }catch(netErr){
-        toast('Không kết nối được tới Google. Kiểm tra mạng, hoặc mở hộp thư xem mail đã tới chưa', 'err');
-        return;
-      }
-      const text = await res.text();
-      let j = null; try{ j = JSON.parse(text); }catch(e){}
-      if(j && j.ok){
-        toast('✔ Đã gửi báo cáo ngày ' + d.ngay + ' tới ' + MAIL_TO, 'ok');
-      } else if(j && j.error === 'sai key'){
-        toast('Sai mã bảo vệ: hãy sao chép lại mã trong "Cài đặt gửi mail" dán lên Google rồi triển khai lại', 'err');
-      } else if(j && j.error){
-        toast('Google báo lỗi: ' + j.error, 'err');
-      } else if(/accounts\.google|ServiceLogin|signin/i.test(text) || res.status === 401 || res.status === 403){
-        toast('Link chưa mở công khai: khi Triển khai phải chọn "Bất kỳ ai" (Anyone)', 'err');
-      } else {
-        toast('Gửi không thành công (mã ' + res.status + '). Kiểm tra lại link /exec và bước Triển khai', 'err');
-      }
-    }catch(e){
-      toast('Tạo PDF bị lỗi: ' + e.message, 'err');
-    }finally{
-      btn.disabled = false; btn.querySelector('span').textContent = 'Gửi báo cáo';
-    }
+    const url = 'https://mail.google.com/mail/?view=cm&fs=1'
+      + '&to=' + encodeURIComponent(MAIL_TO)
+      + '&su=' + encodeURIComponent('Báo cáo vận đơn ngày ' + d.ngay)
+      + '&body=' + encodeURIComponent(buildMail(d));
+    const w = window.open(url, '_blank');
+    if(!w) location.href = url;
+    toast('Đã mở Gmail với báo cáo điền sẵn — bấm Gửi là xong', 'ok');
   }
 </script>
 </body>
