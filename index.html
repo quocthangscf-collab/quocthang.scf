@@ -317,7 +317,7 @@ function out(o) {
   function toast(msg, type){
     const t = document.getElementById('toast');
     t.textContent = msg; t.className = 'toast show ' + (type||'');
-    clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 5000);
+    clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', type==='err' ? 10000 : 5000);
   }
 
   function collect(){
@@ -405,21 +405,38 @@ function out(o) {
     try{
       const name = fileName(d);
       const pdf = await makePdfBase64(name);
-      await fetch(SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: {'Content-Type':'text/plain;charset=utf-8'},
-        body: JSON.stringify({
-          key: SECRET_KEY,
-          subject: 'Báo cáo đơn vận ngày ' + d.ngay,
-          ngay: d.ngay,
-          filename: name,
-          pdf: pdf
-        })
-      });
-      toast('Đã gửi báo cáo ngày ' + d.ngay + ' tới ' + MAIL_TO, 'ok');
+      let res;
+      try{
+        res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'text/plain;charset=utf-8'},
+          body: JSON.stringify({
+            key: SECRET_KEY,
+            subject: 'Báo cáo đơn vận ngày ' + d.ngay,
+            ngay: d.ngay,
+            filename: name,
+            pdf: pdf
+          })
+        });
+      }catch(netErr){
+        toast('Không kết nối được tới Google. Kiểm tra mạng, hoặc mở hộp thư xem mail đã tới chưa', 'err');
+        return;
+      }
+      const text = await res.text();
+      let j = null; try{ j = JSON.parse(text); }catch(e){}
+      if(j && j.ok){
+        toast('✔ Đã gửi báo cáo ngày ' + d.ngay + ' tới ' + MAIL_TO, 'ok');
+      } else if(j && j.error === 'sai key'){
+        toast('Sai mã bảo vệ: hãy sao chép lại mã trong "Cài đặt gửi mail" dán lên Google rồi triển khai lại', 'err');
+      } else if(j && j.error){
+        toast('Google báo lỗi: ' + j.error, 'err');
+      } else if(/accounts\.google|ServiceLogin|signin/i.test(text) || res.status === 401 || res.status === 403){
+        toast('Link chưa mở công khai: khi Triển khai phải chọn "Bất kỳ ai" (Anyone)', 'err');
+      } else {
+        toast('Gửi không thành công (mã ' + res.status + '). Kiểm tra lại link /exec và bước Triển khai', 'err');
+      }
     }catch(e){
-      toast('Gửi thất bại: ' + e.message, 'err');
+      toast('Tạo PDF bị lỗi: ' + e.message, 'err');
     }finally{
       btn.disabled = false; btn.querySelector('span').textContent = 'Gửi báo cáo';
     }
